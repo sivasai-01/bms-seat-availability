@@ -1,0 +1,27 @@
+name: booking-watch
+
+on:
+  workflow_dispatch: {}
+  # Optional: let GitHub schedule checks itself (best effort).
+  # schedule:
+  #   - cron: "4,14,24,34,44,54 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: booking-watch
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependency
+        run: python -m pip install -r requirements.txt
+      - name: Check configured shows and send matching ntfy alerts
+        run: python monitor.py
