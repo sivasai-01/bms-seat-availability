@@ -84,7 +84,9 @@ def parse_bms_seat_layout(url, watch):
             is_available=status in ("1","4")
             row_inventory[row].append({"seat":seat,"available":is_available,"status":status})
             if is_available: seats.append(seat)
-    filters=watch.get("filters",{})
+    # WATCHES entries use flat keys (showtime, screen, date); merge them with
+    # the optional nested filters form so direct seat-layout checks keep labels.
+    filters=watch_filters(watch)
     date_text=""
     if ref.get("date"):
         try:
