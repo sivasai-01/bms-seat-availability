@@ -2,7 +2,7 @@
 """BookMyShow monitor with a read-only seat-layout endpoint decoder."""
 from __future__ import annotations
 import base64, html, json, os, re, sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 from urllib.request import Request, urlopen
@@ -11,8 +11,9 @@ import payload as config
 
 STATE_PATH = Path(__file__).with_name("state.json")
 STATE_VERSION = 2
+IST = timezone(timedelta(hours=5, minutes=30))
 
-def now(): return datetime.now(timezone.utc).isoformat(timespec="seconds")
+def now(): return datetime.now(IST).isoformat(timespec="seconds")
 
 def clean(s): return re.sub(r"\s+", " ", html.unescape(s or "")).strip()
 def extract_available_seats(page):
@@ -212,12 +213,18 @@ def notify(w, snap, seats):
     screen = w.get("screen") or filters.get("screen") or "Not specified"
     date = filters.get("date") or "Not specified"
     showtime = filters.get("showtime") or (snap.get("times") or ["Not specified"])[0]
+    checked_at = snap.get("checked_at") or now()
+    try:
+        checked_at = datetime.fromisoformat(checked_at).astimezone(IST).strftime("%d %b %Y, %I:%M:%S %p IST")
+    except (TypeError, ValueError):
+        checked_at = str(checked_at)
     seat_text = ", ".join(compact_seats(seats)) if seats else "Available (seat numbers not exposed)"
-    message = (f"🎟️ Tickets available\n\n🎬 Movie: {movie}\n🏢 Theatre: {theatre}\n"
+    message = (f"🎟️ Tickets available\n\n🎬 Movie: {movie}\n📍Theatre: {theatre}\n"
                f"🖥️ Screen: {screen}\n📅 Date: {date}\n🕒 Showtime: {showtime} IST\n"
-               f"💺 Available seats: {seat_text}\n\nOpen the exact BookMyShow link below.")
-    data = {"topic": config.NTFY_TOPIC, "title": f"🎟️ {movie} tickets available", "message": message,
-            "priority": 4, "tags": ["ticket", "cinema"], "click": w["url"]}
+               f"💺 Available seats: {seat_text}\n⏳ Checked: {checked_at}\n\n"
+               "Open the exact BookMyShow link below.")
+    data = {"topic": config.NTFY_TOPIC, "title": f"🎬 {movie}", "message": message,
+            "priority": 4, "click": w["url"]}
     req = Request(config.NTFY_SERVER.rstrip("/") + "/", data=json.dumps(data, ensure_ascii=False).encode("utf-8"),
                   headers={"Content-Type": "application/json; charset=utf-8"}, method="POST")
     with urlopen(req, timeout=15) as response:
