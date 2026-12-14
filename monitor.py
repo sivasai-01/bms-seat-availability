@@ -3,10 +3,14 @@
 from __future__ import annotations
 import base64, html, json, os, re, sys
 from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlparse
 from urllib.request import Request, urlopen
 
 import payload as config
+
+STATE_PATH = Path(__file__).with_name("state.json")
+STATE_VERSION = 2
 
 def now(): return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -220,20 +224,57 @@ def notify(w, snap, seats):
         if response.status != 200:
             raise RuntimeError(f"ntfy returned HTTP {response.status}")
 
-def run_watch(w):
+def load_state():
+    if not STATE_PATH.exists():
+        return {"version": STATE_VERSION, "watches": {}}
+    with STATE_PATH.open(encoding="utf-8") as state_file:
+        data = json.load(state_file)
+    if not isinstance(data, dict) or not isinstance(data.get("watches"), dict):
+        raise ValueError("state.json must contain an object with a 'watches' object")
+    saved_version = int(data.get("version", 1))
+    if saved_version > STATE_VERSION:
+        raise ValueError(f"state.json version {saved_version} is newer than this checker supports")
+    if saved_version < STATE_VERSION:
+        # Version 1 recorded a silent baseline. Reset it once so this version's
+        # first check can alert for seats that are already available.
+        return {"version": STATE_VERSION, "watches": {}}
+    data["version"] = STATE_VERSION
+    return data
+
+def save_state(state):
+    temporary = STATE_PATH.with_suffix(".json.tmp")
+    with temporary.open("w", encoding="utf-8") as state_file:
+        json.dump(state, state_file, ensure_ascii=False, indent=2)
+        state_file.write("\n")
+    temporary.replace(STATE_PATH)
+
+def run_watch(w, state):
     result = {"movie": w.get("movie", ""), "url": w.get("url", ""), "status": "Check failed", "checked_at": now()}
     try:
         snap = parse_page(w["url"], w)
         result["checked_at"] = snap.get("checked_at", now())
         result["available_seats"] = len(snap.get("seats", []))
         result["match"] = matches(w, snap)
-        if result["match"]:
-            seats = qualifying_seats(w, snap)
-            notify(w, snap, seats)
-            result["status"] = "Matched; ntfy sent"
-            result["seats"] = compact_seats(seats)
+        current_seats = sorted(set(snap.get("seats", [])))
+        old = state["watches"].get(w["url"])
+        old_seats = set(old.get("available_seats", [])) if old else set()
+        new_seats = set(current_seats) - old_seats
+        if result["match"] and new_seats:
+            matching_now = set(qualifying_seats(w, snap))
+            alert_seats = sorted(new_seats & matching_now)
+            if alert_seats:
+                notify(w, snap, alert_seats)
+                result["status"] = "New seats; ntfy sent"
+                result["seats"] = compact_seats(alert_seats)
+            else:
+                result["status"] = "Checked; no new matching seats"
+        elif result["match"]:
+            result["status"] = "Available; no newly opened seats"
         else:
             result["status"] = "Checked; no match"
+        # Persist the latest successfully fetched map, including sold-out maps.
+        # If ntfy fails above, leave the old snapshot so the next run retries.
+        state["watches"][w["url"]] = {"available_seats": current_seats}
     except Exception as exc:
         result["error"] = f"{type(exc).__name__}: {exc}"
     return result
@@ -243,7 +284,17 @@ if __name__ == "__main__":
         raise SystemExit("Set NTFY_TOPIC in payload.py before running.")
     if not config.WATCHES:
         raise SystemExit("Add at least one show to WATCHES in payload.py.")
-    results = [run_watch(watch) for watch in config.WATCHES]
+    try:
+        state = load_state()
+    except Exception as exc:
+        raise SystemExit(f"Could not read state.json: {type(exc).__name__}: {exc}") from exc
+    configured_urls = {watch["url"] for watch in config.WATCHES}
+    state["watches"] = {url: value for url, value in state["watches"].items() if url in configured_urls}
+    results = [run_watch(watch, state) for watch in config.WATCHES]
+    try:
+        save_state(state)
+    except Exception as exc:
+        raise SystemExit(f"Could not save state.json: {type(exc).__name__}: {exc}") from exc
     ok = all("error" not in result for result in results)
     print(json.dumps({"ok": ok, "checked": len(results), "results": results}, ensure_ascii=False, indent=2))
     if not ok:
