@@ -127,12 +127,38 @@ def parse_page(url, watch=None):
 def watch_filters(w):
     return {**w.get("filters", {}), **{k: w[k] for k in ("screen", "date", "showtime", "row", "seat_range", "min_consecutive") if k in w}}
 
+def row_matches(row, selector):
+    row = str(row).upper()
+    selectors = selector if isinstance(selector, (list, tuple, set)) else re.split(r"[,;\s]+", str(selector or ""))
+    def order(label):
+        value = 0
+        for char in str(label).upper():
+            if not "A" <= char <= "Z":
+                return None
+            value = value * 26 + ord(char) - ord("A") + 1
+        return value
+    row_order = order(row)
+    for item in selectors:
+        token = str(item).strip().upper()
+        if not token:
+            continue
+        if "-" not in token:
+            if row == token:
+                return True
+            continue
+        start, end = (part.strip() for part in token.split("-", 1))
+        start_order, end_order = order(start), order(end)
+        if row_order is not None and start_order is not None and end_order is not None:
+            if min(start_order, end_order) <= row_order <= max(start_order, end_order):
+                return True
+    return False
+
 def qualifying_seats(w, snapshot, seats_override=None):
     filters = watch_filters(w)
     seats = list(seats_override if seats_override is not None else snapshot.get("seats", []))
     apply_filters = bool(w.get("filters_enabled", True))
     if apply_filters and filters.get("row"):
-        seats = [s for s in seats if s.startswith(str(filters["row"]).upper())]
+        seats = [s for s in seats if (m := re.fullmatch(r"([A-Z]+)\d+", s)) and row_matches(m.group(1), filters["row"])]
     if apply_filters and filters.get("seat_range"):
         try:
             lo, hi = [int(x) for x in re.split(r"[-:]", str(filters["seat_range"]), 1)]
@@ -145,9 +171,9 @@ def qualifying_seats(w, snapshot, seats_override=None):
     inventory = snapshot.get("seat_rows")
     if inventory:
         valid = set()
-        chosen_row = str(filters.get("row", "")).upper()
+        chosen_row = filters.get("row", "")
         for row, items in inventory.items():
-            if chosen_row and row != chosen_row:
+            if chosen_row and not row_matches(row, chosen_row):
                 continue
             run = []
             for item in items:

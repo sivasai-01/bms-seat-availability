@@ -8,7 +8,7 @@ This repository contains a one-shot Python checker. Configure shows in `payload.
 2. Add one dictionary per show to `WATCHES`. Copy the commented example and fill in the BookMyShow URL and labels. Use a direct seat-layout link to check actual seat availability.
 3. Commit the repository. The workflow needs permission to write `state.json` back to the repository.
 
-`filters_enabled` controls row, seat range, and minimum consecutive seats together. When false, those three seat filters are ignored and any available seat matches. `date`, `screen`, and `showtime` are still applied when provided. Use `"date": "2026-12-31"` and a showtime such as `"7:30 PM"`.
+`filters_enabled` controls row, seat range, and minimum consecutive seats together. When false, those three seat filters are ignored and any available seat matches. When enabled, `row` accepts a single row such as `"B"`, a range such as `"A-J"`, or a comma-separated list such as `"A,C,E"`. `date`, `screen`, and `showtime` are still applied when provided. Use `"date": "2026-12-31"` and a showtime such as `"7:30 PM"`.
 
 ## Trigger through GitHub API
 

@@ -21,16 +21,16 @@ NTFY_TOPIC = "saibms"
 #     "min_consecutive": 2,
 # }
 WATCHES = [
-  {
-    "url": "https://in.bookmyshow.com/movies/hyderabad/seat-layout/ET00526336/ALUC/8034/20261221",
+{
+    "url": "https://in.bookmyshow.com/movies/HYD/seat-layout/ET00526336/ALUC/8032/20261220",
     "movie": "Avengers: Doomsday",
     "theatre": "Allu Cinemas: Kokapet",
-    "screen": "Screen 1",
-    "date": "2026-12-21",
-    "showtime": "9:30 AM",
-    "filters_enabled": False,
-    "row": "",
-    "seat_range": "",
-    "min_consecutive": 1,
+    "screen": "Dolby Cinema",
+    "date": "2026-12-20",
+    "showtime": "7:45 PM",
+    "filters_enabled": True,
+    "row": "A-J",
+    "seat_range": "12-25",
+    "min_consecutive": 4,
 },
 ]
