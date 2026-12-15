@@ -3,10 +3,12 @@
   "watches": {
     "https://in.bookmyshow.com/movies/hyderabad/seat-layout/ET00526336/ALUC/8034/20261221": {
       "available_seats": [
+        "B1",
         "B10",
         "B11",
         "B12",
         "B13",
+        "B2",
         "B28",
         "B29",
         "B3",
