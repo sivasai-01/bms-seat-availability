@@ -2,7 +2,19 @@
   "version": 2,
   "watches": {
     "https://in.bookmyshow.com/movies/HYD/seat-layout/ET00526336/ALUC/8032/20261220": {
-      "available_seats": []
+      "available_seats": [
+        "G12",
+        "G17",
+        "G20",
+        "J1",
+        "J2",
+        "J25",
+        "J26",
+        "J27",
+        "J3",
+        "J4",
+        "J5"
+      ]
     }
   }
 }
