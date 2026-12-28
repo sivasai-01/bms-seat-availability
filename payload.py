@@ -21,18 +21,6 @@ NTFY_TOPIC = "saibms"
 #     "min_consecutive": 2,
 # }
 WATCHES = [
-{
-    "url": "https://in.bookmyshow.com/movies/hyd/seat-layout/ET00526713/AMBH/124783/20261228",
-    "movie": "Rendu Aakasalu",
-    "theatre": "AMB Cinemas",
-    "screen": "Normal Screen",
-    "date": "2026-12-28",
-    "showtime": "10:45 PM",
-    "filters_enabled": False,
-    "row": "A-J",
-    "seat_range": "12-25",
-    "min_consecutive": 4,
-},
     {
     "url": "https://in.bookmyshow.com/movies/hyd/seat-layout/ET00526713/IPRS/19337/20261228",
     "movie": "Rendu Aakasalu",
